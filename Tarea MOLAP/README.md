@@ -38,9 +38,9 @@ Tarea MOLAP: Modelo estrella, proceso ETL en Pentaho y vista materializada en Po
 - [4. Desarrollo](#4-desarrollo)
   - [4.1. Análisis del dataset y diseño del modelo estrella](#41-análisis-del-dataset-y-diseño-del-modelo-estrella)
   - [4.2. Creación de la base de datos y del modelo (DDL)](#42-creación-de-la-base-de-datos-y-del-modelo-ddl)
-  - [4.3. ETL 1: carga del staging (t01_carga_staging)](#43-etl-1-carga-del-staging-t01_carga_staging)
-  - [4.4. ETL 2: carga de las dimensiones (t02_dimensiones)](#44-etl-2-carga-de-las-dimensiones-t02_dimensiones)
-  - [4.5. ETL 3: carga de la tabla de hechos (t03_hechos)](#45-etl-3-carga-de-la-tabla-de-hechos-t03_hechos)
+  - [4.3. ETL 1: carga del staging (t01\_carga\_staging)](#43-etl-1-carga-del-staging-t01_carga_staging)
+  - [4.4. ETL 2: carga de las dimensiones (t02\_dimensiones)](#44-etl-2-carga-de-las-dimensiones-t02_dimensiones)
+  - [4.5. ETL 3: carga de la tabla de hechos (t03\_hechos)](#45-etl-3-carga-de-la-tabla-de-hechos-t03_hechos)
   - [4.6. Verificación de la carga](#46-verificación-de-la-carga)
   - [4.7. Vista materializada (cubo MOLAP)](#47-vista-materializada-cubo-molap)
   - [4.8. Consultas MOLAP](#48-consultas-molap)
@@ -93,7 +93,15 @@ El desarrollo se dividió en el diseño del modelo, la creación de la base de d
 
 Por ello ninguno de los dos se utilizó como clave de una dimensión: se conservan como **dimensiones degeneradas** en la tabla de hechos, y la especialidad se modeló como dimensión propia. El paciente se representa mediante un perfil de género y grupo de edad.
 
-Se definió como **granularidad** una visita hospitalaria. La Tabla 1 resume la clasificación de las columnas y la Figura 1 muestra el modelo resultante, obtenido con la herramienta ERD de pgAdmin.
+Se definió como **granularidad** una visita hospitalaria: cada fila de la tabla de hechos visita hospitalaria que se describe por su fecha, ciudad, especialidad, diagnóstico, seguro, departamento, procedimiento y perfil del paciente. Es el nivel más detallado que ofrece el dataset, y desde él se puede agregar por cualquier dimensión, por ejemplo costo por mes, por ciudad o por tipo de seguro. Las **medidas** de la tabla de hechos son:
+
+- **`is_emergency`:** indicador 0/1 de si la visita fue de emergencia; su suma da el número de emergencias.
+- **`length_of_stay_days`:** días de estancia hospitalaria; se suma o se promedia.
+- **`cost_medicine`:** costo de los medicamentos de la visita.
+- **`cost_procedure`:** costo del procedimiento realizado.
+- **`total_cost`:** costo total de la visita, igual a `cost_medicine + cost_procedure`.
+
+Todas son numéricas y aditivas, y el conteo de filas da el número de visitas. La Tabla 1 resume la clasificación de las columnas y la Figura 1 muestra el modelo resultante, obtenido con la herramienta ERD de pgAdmin.
 
 **Tabla 1.** Clasificación dimensional de las columnas del dataset.
 
@@ -108,7 +116,7 @@ Se definió como **granularidad** una visita hospitalaria. La Tabla 1 resume la 
 | Dimensión procedimiento | procedure_type | Tipo de procedimiento |
 | Dimensión paciente (perfil) | patient_gender, patient_age | Género y grupo de edad (0-17, 18-39, 40-59, 60+) |
 | Dimensiones degeneradas | visit_id, patient_id, doctor_id, outcome | Identifican la visita y no requieren tabla propia |
-| Hechos (medidas) | is_emergency, length_of_stay_days, cost_medicine, cost_procedure, total_cost | Valores numéricos agregables |
+| Tabla de hechos visitas | is_emergency, length_of_stay_days, cost_medicine, cost_procedure, total_cost | Valores numéricos agregables |
 
 Decisiones de diseño adicionales:
 
