@@ -368,6 +368,8 @@ Las tres preguntas se resolvieron leyendo únicamente `mv_cubo_salud`, sin union
 
 **Pregunta 1. ¿Cuál es el costo total de atención por especialidad, ciudad y mes?** (Figura 35)
 
+La consulta toma del cubo las tres dimensiones de la pregunta: `specialty`, `city` y `year_month`. Luego agrupa por ellas, de modo que el diagnóstico, el seguro y el género quedan consolidados (*roll-up*). `SUM(costo_total)` suma los costos ya agregados en la vista, lo cual es válido porque el costo es una medida aditiva. El `ORDER BY` presenta los resultados en orden cronológico y, dentro de cada mes, por especialidad y ciudad.
+
 ```sql
 SELECT specialty        AS especialidad,
        city             AS ciudad,
@@ -380,7 +382,16 @@ ORDER BY year_month, specialty, city;
 
 El resultado son 48 combinaciones, cuya suma coincide con el costo total de la tabla de hechos (99128.05). Los costos más altos corresponden a Traumatología en febrero de 2023: Ambato (16001.00), Quito (11140.00) y Cuenca (9820.00), seguidos de Oncología en Loja en enero (8920.00).
 
+
+<img src="figuras/captura_35.png" alt="Resultado de la pregunta 1">
+
+**Figura 35.** Resultado de la pregunta 1: costo total por especialidad, ciudad y mes (48 filas).
+
+
+
 **Pregunta 2. ¿Qué ciudad o ciudades tuvieron el mayor número de emergencias por mes y género?** (Figura 36)
+
+La función `RANK()` ordena las ciudades dentro de cada mes y género, y conserva todas las que empatan en el primer lugar; por eso no se usó `LIMIT 1`. La condición `HAVING > 0` evita nombrar ganadora a una ciudad sin emergencias.
 
 ```sql
 SELECT year_month        AS mes,
@@ -402,9 +413,16 @@ WHERE posicion = 1
 ORDER BY year_month, gender, city;
 ```
 
-La función `RANK()` ordena las ciudades dentro de cada mes y género, y conserva todas las que empatan en el primer lugar; por eso no se usó `LIMIT 1`. La condición `HAVING > 0` evita nombrar ganadora a una ciudad sin emergencias. El resultado son 7 filas: en enero de 2023 lideran Guayaquil (mujeres, 3 emergencias) y Loja (hombres, 3); en febrero, Ambato y Quito empatan en mujeres (3 cada una) y Quito lidera en hombres (5); y en marzo lideran Quito (mujeres, 1) y Ambato (hombres, 1).
+El resultado son 7 filas: en enero de 2023 lideran Guayaquil (mujeres, 3 emergencias) y Loja (hombres, 3); en febrero, Ambato y Quito empatan en mujeres (3 cada una) y Quito lidera en hombres (5); y en marzo lideran Quito (mujeres, 1) y Ambato (hombres, 1).
 
-**Pregunta 3. Por diagnóstico y tipo de seguro, ¿cuál es el costo promedio por visita y en qué ciudad o ciudades es más alto?** (Figuras 37 y 38)
+<img src="figuras/captura_36.png" alt="Resultado de la pregunta 2">
+
+**Figura 36.** Resultado de la pregunta 2: ciudad con más emergencias por mes y género.
+
+**Pregunta 3. Por diagnóstico y tipo de seguro, ¿cuál es el costo promedio por visita y en qué ciudad o ciudades es más alto?** (Figura 37)
+
+La consulta combina dos cálculos: el promedio real por diagnóstico y seguro (suma de costos entre suma de visitas) y el promedio por ciudad, ordenado con `RANK()`. El resultado son 24 filas para 23 combinaciones de diagnóstico y seguro: la combinación Embarazo / Privado aparece dos veces porque Ambato y Loja empatan con 218.00.
+
 
 ```sql
 WITH general AS (
@@ -436,22 +454,11 @@ JOIN por_ciudad p
 WHERE p.posicion = 1
 ORDER BY g.diagnosis_group, g.insurance_type, p.city;
 ```
-
-La consulta combina dos cálculos: el promedio real por diagnóstico y seguro (suma de costos entre suma de visitas) y el promedio por ciudad, ordenado con `RANK()`. El resultado son 24 filas para 23 combinaciones de diagnóstico y seguro: la combinación Embarazo / Privado aparece dos veces porque Ambato y Loja empatan con 218.00.
-
 El resultado ilustra por qué el promedio no se almacena en el cubo. Para Covid-19 con seguro público, el promedio por visita es 500.25 (6 visitas), pero la ciudad más alta marca 1580.50 (una única visita, en Cuenca). Promediar los promedios de las ciudades daría un valor distinto e incorrecto. Los promedios más altos por diagnóstico y seguro corresponden a Cáncer con seguro privado (2393.75), Cáncer con seguro mixto (2315.00) y Fractura con seguro público (2329.44) y privado (2216.68).
-
-<img src="figuras/captura_35.png" alt="Resultado de la pregunta 1">
-
-**Figura 35.** Resultado de la pregunta 1: costo total por especialidad, ciudad y mes (48 filas).
-
-<img src="figuras/captura_36.png" alt="Resultado de la pregunta 2">
-
-**Figura 36.** Resultado de la pregunta 2: ciudad con más emergencias por mes y género.
 
 <img src="figuras/captura_37.png" alt="Resultado de la pregunta 3, filas 1 a 12">
 
-**Figura 37.** Resultado de la pregunta 3: filas 1 a 12 de 24.
+**Figura 37.** Resultado de la pregunta 3: primeras 12 de 24 filas.
 
 
 # 5. Validación y evidencias
@@ -490,7 +497,7 @@ La validación consistió en contrastar los resultados obtenidos con valores de 
 | Valores distintos del cubo (meses, ciudades, especialidades, diagnósticos, seguros, géneros) | 3, 5, 6, 7, 4 y 2 | Coincide | Figura 32 |
 | Pregunta 1: filas | 48 | Coincide | Figura 35 |
 | Pregunta 2: filas | 7 | Coincide | Figura 36 |
-| Pregunta 3: filas | 24 | Coincide | Figuras 37 y 38 |
+| Pregunta 3: filas | 24 | Coincide | Figura 37 |
 
 Observaciones sobre la calidad de los datos y los resultados:
 
